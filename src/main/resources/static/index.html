@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>UnoMas Matchmaking</title>
+    <style>
+        body { font-family: sans-serif; }
+        .container { margin: 2em; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>UnoMas Matchmaking</h1>
+        <div id="app">
+            <p>Loading...</p>
+        </div>
+    </div>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            fetchUsers();
+        });
+
+        async function fetchUsers() {
+            try {
+                const response = await fetch('/usuarios');
+                if (!response.ok) {
+                    if (response.status === 404) {
+                        // If the endpoint doesn't exist, we need to create it.
+                        renderCreateUserEndpoint();
+                        return;
+                    }
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const users = await response.json();
+                renderUserList(users);
+            } catch (error) {
+                console.error("Could not fetch users:", error);
+                document.getElementById("app").innerHTML = "<p>Error loading users. Is the service running?</p>";
+            }
+        }
+
+        function renderUserList(users) {
+            const appDiv = document.getElementById("app");
+            let html = "<h2>Users</h2>";
+            if (users.length === 0) {
+                html += "<p>No users found.</p>";
+            } else {
+                html += "<ul>";
+                for (const user of users) {
+                    html += `<li>${user.nombre} (${user.email})</li>`;
+                }
+                html += "</ul>";
+            }
+            html += renderCreateUserForm();
+            appDiv.innerHTML = html;
+            
+            const form = document.getElementById("createUserForm");
+            form.addEventListener("submit", handleCreateUser);
+        }
+        
+        function renderCreateUserForm() {
+            return `
+                <hr>
+                <h2>Create User</h2>
+                <form id="createUserForm">
+                  <label for="nombre">Name:</label><br>
+                  <input type="text" id="nombre" name="nombre" required><br>
+                  <label for="email">Email:</label><br>
+                  <input type="email" id="email" name="email" required><br><br>
+                  <button type="submit">Create User</button>
+                </form>
+            `;
+        }
+
+        async function handleCreateUser(event) {
+            event.preventDefault();
+            const form = event.target;
+            const formData = new FormData(form);
+            const user = {
+                nombre: formData.get("nombre"),
+                email: formData.get("email")
+            };
+
+            try {
+                const response = await fetch('/usuarios', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(user),
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                form.reset();
+                fetchUsers(); // Refresh the list
+            } catch (error) {
+                console.error("Could not create user:", error);
+                alert("Error creating user.");
+            }
+        }
+
+        function renderCreateUserEndpoint() {
+            document.getElementById("app").innerHTML = `
+                <p>The <code>/usuarios</code> GET endpoint does not exist.</p>
+                <p>Please ask me to create it for you to see the list of users.</p>
+                <hr>
+                ${renderCreateUserForm()}
+            `;
+            const form = document.getElementById("createUserForm");
+            form.addEventListener("submit", handleCreateUser);
+        }
+    </script>
+</body>
+</html>
